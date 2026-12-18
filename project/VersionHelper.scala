@@ -40,12 +40,6 @@ object VersionHelper {
     }
   }
 
-  // Check only publishes locally. Keep a distinct version per commit for real snapshot publishing.
-  private def isCheckWorkflow: Boolean =
-    sys.env.get("GITHUB_REPOSITORY").exists { repo =>
-      sys.env.get("GITHUB_WORKFLOW_REF").exists(_.startsWith(s"$repo/.github/workflows/build-test.yml@"))
-    }
-
   def versionFmt(out: sbtdynver.GitDescribeOutput, dynverSonatypeSnapshots: Boolean): String = {
     if (out.isCleanAfterTag) {
       out.ref.dropPrefix
@@ -53,6 +47,8 @@ object VersionHelper {
       val dirtyPart    = if (out.isDirty()) out.dirtySuffix.value else ""
       val snapshotPart = if (dynverSonatypeSnapshots && out.isSnapshot()) "-SNAPSHOT" else ""
       val isCI         = sys.env.get("CI").exists(_.toBoolean)
+      // Check publishes only locally. Publish still needs a unique version for each snapshot.
+      val isCheckWorkflow = sys.env.get("GITHUB_WORKFLOW").contains("Check")
       (if (out.ref.dropPrefix.matches(""".*-(M|RC)\d+$""")) {
          // tag is a milestone or release candidate, therefore we increase the version after the -RC or -M (e.g. -RC1 becomes -RC2)
          // it does not matter on which branch we are on
