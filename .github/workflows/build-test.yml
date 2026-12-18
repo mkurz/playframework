@@ -98,7 +98,7 @@ jobs:
 
   prefetch-for-caching:
     name: Prefetch dependencies and JVMs for caching
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
+    uses: mkurz/.github-play/.github/workflows/cmd.yml@c6ae5a40aed356b3b7d7ec83132b5352bda9b6a9
     with:
       cmd: |
         if [ "$CACHE_HIT_COURSIER" = "false" ]; then
@@ -128,7 +128,7 @@ jobs:
       - "extra-vars"
       - "prefetch-for-caching"
       - "gradle-validation"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
+    uses: mkurz/.github-play/.github/workflows/cmd.yml@c6ae5a40aed356b3b7d7ec83132b5352bda9b6a9
     with:
       # Keep nightly Pekko builds out of the caches used by regular checks.
       sbt-cache-namespace: ${{ github.event_name != 'schedule' && 'code-style-v2' || '' }}
@@ -141,14 +141,14 @@ jobs:
   check-binary-compatibility:
     name: Binary Compatibility
     needs: "prefetch-for-caching"
-    uses: playframework/.github/.github/workflows/binary-check.yml@v4
+    uses: mkurz/.github-play/.github/workflows/binary-check.yml@c6ae5a40aed356b3b7d7ec83132b5352bda9b6a9
     with:
       sbt-cache-namespace: binary-compatibility
 
   check-code-style-docs:
     name: Code Style Docs
     needs: "prefetch-for-caching"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
+    uses: mkurz/.github-play/.github/workflows/cmd.yml@c6ae5a40aed356b3b7d7ec83132b5352bda9b6a9
     with:
       sbt-cache-namespace: code-style-docs
       cmd: |
@@ -162,7 +162,7 @@ jobs:
       - "check-code-style"
       - "check-binary-compatibility"
       - "check-code-style-docs"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
+    uses: mkurz/.github-play/.github/workflows/cmd.yml@c6ae5a40aed356b3b7d7ec83132b5352bda9b6a9
     with:
       sbt-cache-namespace: ${{ github.event_name != 'schedule' && 'api-docs-package-tree-v2' || '' }}
       cmd: >-
@@ -175,7 +175,7 @@ jobs:
       - "check-code-style"
       - "check-binary-compatibility"
       - "check-code-style-docs"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
+    uses: mkurz/.github-play/.github/workflows/cmd.yml@c6ae5a40aed356b3b7d7ec83132b5352bda9b6a9
     with:
       sbt-cache-namespace: ${{ github.event_name != 'schedule' && 'publish-local-v2' || '' }}
       java: 25, 21, 17
@@ -204,7 +204,7 @@ jobs:
       - "check-code-style"
       - "check-binary-compatibility"
       - "check-code-style-docs"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
+    uses: mkurz/.github-play/.github/workflows/cmd.yml@c6ae5a40aed356b3b7d7ec83132b5352bda9b6a9
     with:
       fail-fast: false
       sbt-cache-namespace: ${{ github.event_name != 'schedule' && 'tests-v2' || '' }}
@@ -231,7 +231,7 @@ jobs:
       - "check-code-style"
       - "check-binary-compatibility"
       - "check-code-style-docs"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
+    uses: mkurz/.github-play/.github/workflows/cmd.yml@c6ae5a40aed356b3b7d7ec83132b5352bda9b6a9
     with:
       fail-fast: false
       sbt-cache-namespace: ${{ github.event_name != 'schedule' && 'docs-tests-v2' || '' }}
@@ -256,7 +256,7 @@ jobs:
     needs:
       - "extra-vars"
       - "publish-local"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
+    uses: mkurz/.github-play/.github/workflows/cmd.yml@c6ae5a40aed356b3b7d7ec83132b5352bda9b6a9
     with:
       fail-fast: false
       sbt-cache-namespace: ${{ github.event_name != 'schedule' && 'scripted-tests-v2' || '' }}
@@ -301,7 +301,7 @@ jobs:
     needs:
       - "extra-vars"
       - "publish-local"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
+    uses: mkurz/.github-play/.github/workflows/cmd.yml@c6ae5a40aed356b3b7d7ec83132b5352bda9b6a9
     with:
       fail-fast: false
       java: 25, 21, 17
@@ -339,3 +339,94 @@ jobs:
       - "scripted-tests"
       - "gradle-plugin-tests"
     uses: playframework/.github/.github/workflows/rtm.yml@v4
+
+  # Test-only unfiltered controls and isolated cold publications on the fork.
+  raw-tests:
+    name: Control Tests
+    needs:
+    - extra-vars
+    - check-code-style
+    - check-binary-compatibility
+    - check-code-style-docs
+    uses: playframework/.github/.github/workflows/cmd.yml@99d570a251c8ab761bafa5ef1042788aa0d0e29b
+    with:
+      fail-fast: false
+      sbt-cache-namespace: raw-tests
+      java: 17, 25
+      scala: 2.13.x, 3.3.x
+      add-dimensions: '{"sbt_test_task":["test"]}'
+      exclude: '[{"java":"17","scala":"3.3.x"},{"java":"25","scala":"2.13.x"}]'
+      cmd: sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "-Dscala.version=$MATRIX_SCALA"
+        "show scalaVersion;" "$(eval "echo $MATRIX_SBT_TEST_TASK")"
+  raw-docs-tests:
+    name: Control Docs Tests
+    needs:
+    - extra-vars
+    - check-code-style
+    - check-binary-compatibility
+    - check-code-style-docs
+    uses: playframework/.github/.github/workflows/cmd.yml@99d570a251c8ab761bafa5ef1042788aa0d0e29b
+    with:
+      fail-fast: false
+      sbt-cache-namespace: raw-docs-tests
+      java: 17, 25
+      scala: 2.13.x, 3.3.x
+      exclude: '[{"java":"17","scala":"3.3.x"},{"java":"25","scala":"2.13.x"}]'
+      cmd: |
+        cd documentation
+        settings=""
+        if [[ "$GITHUB_EVENT_NAME" != schedule ]]; then
+          settings="set Global / packageDoc / publishArtifact := false; "
+        fi
+        sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "-Dscala.version=$MATRIX_SCALA" "${settings}show scalaVersion; test"
+  raw-scripted-tests:
+    name: Control Scripted Tests
+    needs:
+    - extra-vars
+    - publish-local
+    uses: playframework/.github/.github/workflows/cmd.yml@99d570a251c8ab761bafa5ef1042788aa0d0e29b
+    with:
+      fail-fast: false
+      sbt-cache-namespace: raw-scripted-tests
+      java: '17'
+      scala: 2.13.x
+      add-dimensions: '{"sbt":["2.1.2"],"sbt_steps":["*1of3"]}'
+      cmd: |-
+        case "$MATRIX_SBT" in
+          1.*) export SBT_PLUGIN_SCALA=2.12.x ;;
+          *) export SBT_PLUGIN_SCALA=3.9.x ;;
+        esac; sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "
+          project Sbt-Plugin;
+          ++ $SBT_PLUGIN_SCALA;
+          set scriptedSbt := \"$MATRIX_SBT\";
+          set scriptedLaunchOpts += \"-Dscala.version=\" + ScalaVersions.resolveScalaVersion(\"$MATRIX_SCALA\");
+          set scriptedLaunchOpts += \"-Dscala.crossversions=\" + ScalaVersions.testedScalaVersions.mkString(\" \");
+          set scriptedLaunchOpts += \"-Dsbt.global.localcache=\" + sys.props(\"user.home\") + \"/.cache/sbt\";
+          show scriptedSbt;
+          show scriptedLaunchOpts;
+          disableIncompatibleScriptedTests;
+          scripted play-sbt-plugin/$MATRIX_SBT_STEPS
+        "
+      download-artifact: play-published-local-jdk{0}
+      artifact-paths: |
+        .ivy2/local/org.playframework
+        .m2/repository/org/playframework
+  cas-fresh-publish:
+    name: Fresh Publish
+    needs:
+    - extra-vars
+    - check-code-style
+    - check-binary-compatibility
+    - check-code-style-docs
+    uses: mkurz/.github-play/.github/workflows/cmd.yml@c6ae5a40aed356b3b7d7ec83132b5352bda9b6a9
+    with:
+      java: 17, 25
+      cmd: |
+        rm -rf ~/.ivy2/local ~/.m2/repository/org/playframework
+        settings=""
+        if [[ "$GITHUB_EVENT_NAME" != schedule ]]; then
+          settings="set Global / packageDoc / publishArtifact := false; "
+          settings+="set Global / packageSrc / publishArtifact := false; "
+        fi
+        sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "${settings}crossScalaVersions; crossSbtVersions; +publishLocal; +publishM2"
+      env: CAS_FRESH=true
