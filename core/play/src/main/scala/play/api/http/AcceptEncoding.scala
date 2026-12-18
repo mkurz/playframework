@@ -17,6 +17,7 @@ object ContentEncoding {
   val Aes128gcm   = "aes128gcm"
   val Gzip        = "gzip"
   val Brotli      = "br"
+  val Zstd        = "zstd"
   val Compress    = "compress"
   val Deflate     = "deflate"
   val Exi         = "exi"

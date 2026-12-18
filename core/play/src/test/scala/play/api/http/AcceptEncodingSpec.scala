@@ -9,6 +9,9 @@ import org.specs2.mutable.Specification
 class AcceptEncodingSpec extends Specification {
   val E = EncodingPreference
   "AcceptEncoding.parseHeader" should {
+    "recognize zstd in the Check cache experiment" in {
+      AcceptEncoding("ZSTD").preferred(Seq(ContentEncoding.Zstd)) must beSome("zstd")
+    }
     "parse simple Accept-Encoding headers" in {
       AcceptEncoding.parseHeader("gzip, compress, br").sorted must_==
         Seq(E("br"), E("compress"), E("gzip"))
