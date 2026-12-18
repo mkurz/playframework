@@ -1,322 +1,168 @@
-name: Check
-
+name: Compare cold and warm sbt archives
 on:
-  pull_request: # Check Pull Requests
-
-  push:
-    branches:
-      - main # Check branch after merge
-
-  schedule:
-    - cron: "0 4 * * *" # Nightly build (@daily)
-
-concurrency:
-  # Only run once for latest commit per ref and cancel other (previous) runs.
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
-permissions:
-  contents: read # for checkout
-
+  pull_request:
+    types: [synchronize]
+    branches: [test-play-check-base-20261218]
+permissions: {}
 jobs:
-  extra-vars:
-    name: Extra variables
+  compare:
+    if: github.repository == 'mkurz/playframework' && github.event.pull_request.number == 162
     runs-on: ubuntu-latest
-    outputs:
-      pekko_version_opts: ${{ steps.pekko-snapshots.outputs.pekko_opts }}
-      pekko_http_version_opts: ${{ steps.pekko-snapshots.outputs.pekko_http_opts }}
+    cache-mode: read
+    timeout-minutes: 8
+    name: Compare ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        include:
+          - label: tests-17-2.13.x
+            prefix: sbt-build-v1-Linux-X64-tests-290c788b0ef53c7787706a0dcb153bbe1b7dcfb72f2590b779c9c59fa5d424ea-39f1dffb6471e31e7cb9e53950bdd9615cff388c63335310edad0c5d39672bdb-1bccb5f36b19a54a7494392ec1add698d45a028ce11fe8c40627665a11d00e01
+          - label: tests-17-3.3.x
+            prefix: sbt-build-v1-Linux-X64-tests-290c788b0ef53c7787706a0dcb153bbe1b7dcfb72f2590b779c9c59fa5d424ea-1a93d6cddc4dadf4a5e462a0368542c91fbcb25e9c0d6d8e18e4992f4936983e-1bccb5f36b19a54a7494392ec1add698d45a028ce11fe8c40627665a11d00e01
+          - label: tests-17-3.9.x
+            prefix: sbt-build-v1-Linux-X64-tests-290c788b0ef53c7787706a0dcb153bbe1b7dcfb72f2590b779c9c59fa5d424ea-2c09030a21f8507701020e2f840823bc0c23e03d2999989688ee057c04ec7663-1bccb5f36b19a54a7494392ec1add698d45a028ce11fe8c40627665a11d00e01
+          - label: tests-17-3.next
+            prefix: sbt-build-v1-Linux-X64-tests-290c788b0ef53c7787706a0dcb153bbe1b7dcfb72f2590b779c9c59fa5d424ea-9754e01b5e9758575c53f162ce083c7513899a9c8f78a587d8e11f60e9cd1fa5-1bccb5f36b19a54a7494392ec1add698d45a028ce11fe8c40627665a11d00e01
+          - label: tests-25-2.13.x
+            prefix: sbt-build-v1-Linux-X64-tests-692cd26e92a137d42ec26c016a09f0eafbfee5fef3644b86917fbc2155722842-decc9c7f5b57a992374b7836a1a87f0021fce071054b5b4802daed79805d5c86-1bccb5f36b19a54a7494392ec1add698d45a028ce11fe8c40627665a11d00e01
+          - label: tests-25-3.3.x
+            prefix: sbt-build-v1-Linux-X64-tests-692cd26e92a137d42ec26c016a09f0eafbfee5fef3644b86917fbc2155722842-3f12c7eba93c633d0468adfea891ba9a02aa860233375c1a463a4e98bf318458-1bccb5f36b19a54a7494392ec1add698d45a028ce11fe8c40627665a11d00e01
+          - label: tests-25-3.9.x
+            prefix: sbt-build-v1-Linux-X64-tests-692cd26e92a137d42ec26c016a09f0eafbfee5fef3644b86917fbc2155722842-092cb1539eea8ebade297a4848050f8b25691545019cf24f79dfa8673702b636-1bccb5f36b19a54a7494392ec1add698d45a028ce11fe8c40627665a11d00e01
+          - label: tests-25-3.next
+            prefix: sbt-build-v1-Linux-X64-tests-692cd26e92a137d42ec26c016a09f0eafbfee5fef3644b86917fbc2155722842-e70c3c43a6a1ec67165d9380b61a655c347021642e75d5f543c606b952781f2e-1bccb5f36b19a54a7494392ec1add698d45a028ce11fe8c40627665a11d00e01
+          - label: binary-compatibility-17
+            prefix: sbt-build-v1-Linux-X64-binary-compatibility-290c788b0ef53c7787706a0dcb153bbe1b7dcfb72f2590b779c9c59fa5d424ea-8b8954436c0f7233f0d88972263a4d222f77840ecbc7e09659062c3edca00cc4-1bccb5f36b19a54a7494392ec1add698d45a028ce11fe8c40627665a11d00e01
+          - label: code-style-docs-17
+            prefix: sbt-build-v1-Linux-X64-code-style-docs-290c788b0ef53c7787706a0dcb153bbe1b7dcfb72f2590b779c9c59fa5d424ea-8b8954436c0f7233f0d88972263a4d222f77840ecbc7e09659062c3edca00cc4-1bccb5f36b19a54a7494392ec1add698d45a028ce11fe8c40627665a11d00e01
+          - label: docs-tests-17-2.13.x
+            prefix: sbt-build-v1-Linux-X64-docs-tests-290c788b0ef53c7787706a0dcb153bbe1b7dcfb72f2590b779c9c59fa5d424ea-6c554b33baa1c5d9e00e70dfbc8fbd3b692dfa214d7f560bec3602602c6ff093-1bccb5f36b19a54a7494392ec1add698d45a028ce11fe8c40627665a11d00e01
+          - label: docs-tests-17-3.3.x
+            prefix: sbt-build-v1-Linux-X64-docs-tests-290c788b0ef53c7787706a0dcb153bbe1b7dcfb72f2590b779c9c59fa5d424ea-83dc9847b999415b94fba98173b5a734e3885ffdef0915c1cc764799c7d8d987-1bccb5f36b19a54a7494392ec1add698d45a028ce11fe8c40627665a11d00e01
+          - label: docs-tests-17-3.9.x
+            prefix: sbt-build-v1-Linux-X64-docs-tests-290c788b0ef53c7787706a0dcb153bbe1b7dcfb72f2590b779c9c59fa5d424ea-42ddf41129106e89efcfd165943c67ea2aa2b2f8e87d05f659fcd1c389975740-1bccb5f36b19a54a7494392ec1add698d45a028ce11fe8c40627665a11d00e01
+          - label: docs-tests-17-3.next
+            prefix: sbt-build-v1-Linux-X64-docs-tests-290c788b0ef53c7787706a0dcb153bbe1b7dcfb72f2590b779c9c59fa5d424ea-8ec58d85fed7206e45bb1e0640af6ed7b62c9c0b0a792c3f32ba1644033e1128-1bccb5f36b19a54a7494392ec1add698d45a028ce11fe8c40627665a11d00e01
+          - label: docs-tests-25-2.13.x
+            prefix: sbt-build-v1-Linux-X64-docs-tests-692cd26e92a137d42ec26c016a09f0eafbfee5fef3644b86917fbc2155722842-b622b749196e3c7a13445f0e2c338874df57d979274800c3be0b462ab690eeea-1bccb5f36b19a54a7494392ec1add698d45a028ce11fe8c40627665a11d00e01
+          - label: docs-tests-25-3.3.x
+            prefix: sbt-build-v1-Linux-X64-docs-tests-692cd26e92a137d42ec26c016a09f0eafbfee5fef3644b86917fbc2155722842-fc3708fc2ffa5d6358a4aa2d4aa2568bbb2c9b7264cf3a2d14bd538a3f6eb54b-1bccb5f36b19a54a7494392ec1add698d45a028ce11fe8c40627665a11d00e01
+          - label: docs-tests-25-3.9.x
+            prefix: sbt-build-v1-Linux-X64-docs-tests-692cd26e92a137d42ec26c016a09f0eafbfee5fef3644b86917fbc2155722842-9a74555d0350656ebca81b8d2898a13129af6e2829e0079c02f2d22a01f0cbfe-1bccb5f36b19a54a7494392ec1add698d45a028ce11fe8c40627665a11d00e01
+          - label: docs-tests-25-3.next
+            prefix: sbt-build-v1-Linux-X64-docs-tests-692cd26e92a137d42ec26c016a09f0eafbfee5fef3644b86917fbc2155722842-9121cccbc60478e6a1c0edabcc2db8339baa4c4c997b1387e856b76e6e19a835-1bccb5f36b19a54a7494392ec1add698d45a028ce11fe8c40627665a11d00e01
+          - label: publish-local-17
+            prefix: sbt-build-v1-Linux-X64-publish-local-290c788b0ef53c7787706a0dcb153bbe1b7dcfb72f2590b779c9c59fa5d424ea-8b8954436c0f7233f0d88972263a4d222f77840ecbc7e09659062c3edca00cc4-1bccb5f36b19a54a7494392ec1add698d45a028ce11fe8c40627665a11d00e01
+          - label: publish-local-25
+            prefix: sbt-build-v1-Linux-X64-publish-local-692cd26e92a137d42ec26c016a09f0eafbfee5fef3644b86917fbc2155722842-ea3f3d53b6c24f388a73c0bd55c59a1a2ea105c6c7c39ecc62b9f814225764a9-1bccb5f36b19a54a7494392ec1add698d45a028ce11fe8c40627665a11d00e01
     steps:
-      - id: pekko-snapshots
+      - name: Restore cold archive
+        id: cold
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.cache/sbt/*
+            !~/.cache/sbt/rt
+          key: ${{ matrix.prefix }}-50316738523-1
+          fail-on-cache-miss: true
+      - name: Separate and verify the cold archive
+        env:
+          EXPECTED: ${{ matrix.prefix }}-50316738523-1
+          MATCHED: ${{ steps.cold.outputs.cache-matched-key }}
+        run: |
+          test "$MATCHED" = "$EXPECTED"
+          test -d "$HOME/.cache/sbt/v2"
+          mv "$HOME/.cache/sbt/v2" "$RUNNER_TEMP/cold"
+      - name: Restore empty commit archive
+        id: warm
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.cache/sbt/*
+            !~/.cache/sbt/rt
+          key: ${{ matrix.prefix }}-50325016359-1
+          fail-on-cache-miss: true
+      - name: Verify the warm archive
+        env:
+          EXPECTED: ${{ matrix.prefix }}-50325016359-1
+          MATCHED: ${{ steps.warm.outputs.cache-matched-key }}
+        run: |
+          test "$MATCHED" = "$EXPECTED"
+          test -d "$HOME/.cache/sbt/v2"
+      - name: Compare byte counts and content digests without printing filenames
         shell: python
         run: |
-          import os
-          import re
-          import subprocess
-          import tempfile
-          import xml.etree.ElementTree as ET
+          """Read-only comparison of sbt cold and warm caches. Emit aggregate counts and bytes only."""
+          from pathlib import Path
+          import collections, hashlib, json, os, re, stat, subprocess, zipfile
 
-          PEKKO_MAJOR = 2
+          def sha(buf):
+              return 'sha256-'+hashlib.sha256(buf).hexdigest()+'-'+str(len(buf))
+          def classify(key):
+              for kind,ext in [('classes','.class'),('tasty','.tasty'),('semanticdb','.semanticdb'),('zips','.sbtdir.zip'),('xml','.xml'),('scala','.scala'),('java','.java'),('json','.json'),('jars','.jar'),('zip','.zip'),('conf','.conf')]:
+                  if key.endswith(ext):return kind
+              return 'misc'
+          def decode(ref):
+              path,sep,digest=ref.rpartition('>')
+              d=digest.replace('/','-')
+              if not sep or not re.fullmatch(r'sha256-[a-f0-9]{64}-[0-9]+',d):
+                  return None,None
+              return d,path
+          def inspect(root):
+              assert not root.is_symlink() and root.is_dir()
+              size=int(subprocess.check_output(['du','-sb',root],text=True).split()[0])
+              for parent,dirs,files in os.walk(root,followlinks=False):
+                  for f in dirs:
+                      assert not (Path(parent)/f).is_symlink()
+                  for f in files:
+                      assert stat.S_ISREG((Path(parent)/f).lstat().st_mode)
+              cas={p.name:p.stat().st_size for p in (root/'cas').iterdir() if p.is_file()}
+              ac={}; direct={}; members={}; files=collections.Counter()
+              errors=0
+              for p in (root/'ac').iterdir():
+                  b=p.read_bytes()
+                  ac[p.name]=sha(b)
+                  for ref in json.loads(b)['outputFiles']:
+                      d,path=decode(ref)
+                      if d is None:errors+=1;continue
+                      direct[d]=classify(path)
+              for d,kind in direct.items():
+                  if kind!='zips' or d not in cas:continue
+                  zfile=root/'cas'/d
+                  assert sha(zfile.read_bytes())==d
+                  with zipfile.ZipFile(zfile) as z:
+                      m=json.loads(z.read('sbtdir_manifest.json'))['outputFiles']
+                      listed={}
+                      for ref in m:
+                          h,n=decode(ref)
+                          if h is None:errors+=1;continue
+                          listed[h]=classify(n)
+                      actual=set()
+                      for item in z.infolist():
+                          if item.is_dir() or item.filename=='sbtdir_manifest.json':continue
+                          actual.add(sha(z.read(item)))
+                      errors+=len(actual^listed.keys())
+                      members.update({h:k for h,k in listed.items() if h in actual})
+              return size,cas,ac,direct,members,errors
 
-          def report(message, warning=False):
-              print(("::warning::" if warning else "") + message)
-              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-                  print(("- **Warning** " if warning else "- ") + message, file=summary)
-
-          # Pekko publishes both milestone builds (2.1.0-M0+...) and builds after a release (2.0.1+...).
-          snapshot = re.compile(r"([0-9]+)\.([0-9]+)\.([0-9]+)(?:-M([0-9]+))?(?:-RC([0-9]+))?\+([0-9]+)-[0-9a-f]{8,40}-SNAPSHOT")
-
-          def versions(module, scala):
-              url = f"https://repository.apache.org/content/repositories/snapshots/org/apache/pekko/{module}_{scala}/maven-metadata.xml"
-              with tempfile.NamedTemporaryFile() as metadata:
-                  result = subprocess.run([
-                      "curl", "-fsSL", "--retry", "2", "--retry-connrefused", "--retry-max-time", "60",
-                      "--max-time", "30", "--output", metadata.name, "--write-out", "%{http_code}", url
-                  ], stdout=subprocess.PIPE, text=True)
-                  status = result.stdout
-                  # Only fall back on transport failures, timeouts, rate limits and server errors.
-                  if result.returncode in (5, 6, 7, 16, 18, 28, 35, 52, 55, 56, 92) or (
-                      result.returncode == 22 and (status in ("408", "429") or status.startswith("5"))
-                  ):
-                      raise ConnectionError(f"Cannot fetch {module}_{scala} metadata (HTTP {status}, curl {result.returncode})")
-                  result.check_returncode()
-                  xml = ET.parse(metadata)
-              return {v.text for v in xml.findall("./versioning/versions/version")
-                      if snapshot.fullmatch(v.text or "")}
-
-          def version_key(version):
-              major, minor, patch, milestone, rc, commits = snapshot.fullmatch(version).groups()
-              # Compare numbers numerically. A final version sorts above its milestones and release candidates.
-              return (int(major), int(minor), int(patch), milestone is None, int(milestone or 0),
-                      rc is None, int(rc or 0), int(commits), version)
-
-          def latest(module):
-              # Publication of the two Scala variants can finish at different times.
-              common = versions(module, "2.13") & versions(module, "3")
-              ordered = sorted(common, key=version_key, reverse=True)
-              if ordered and version_key(ordered[0])[0] > PEKKO_MAJOR:
-                  report(f"{module} {ordered[0]} is available for both Scala versions. Review the nightly {PEKKO_MAJOR}.x restriction.", warning=True)
-              for version in ordered:
-                  if version.startswith(f"{PEKKO_MAJOR}."):
-                      return version
-              raise SystemExit(f"No common Pekko {PEKKO_MAJOR}.x snapshot for {module} on Scala 2.13 and 3")
-
-          pekko = http = ""
-          # Stable branches cut from main must keep the Pekko versions defined by the build.
-          if os.environ["GITHUB_EVENT_NAME"] == "schedule" and os.environ.get("GITHUB_REF") == "refs/heads/main":
-              try:
-                  actor_version = latest("pekko-actor")
-                  http_version = latest("pekko-http-core")
-              except ConnectionError as error:
-                  report(f"{error}. Using the build's versions of both Pekko and Pekko HTTP.", warning=True)
-              else:
-                  report(f"Using Pekko {actor_version} and Pekko HTTP {http_version}")
-                  pekko = "-Dpekko.version=" + actor_version
-                  http = "-Dpekko.http.version=" + http_version
-          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              print(f"pekko_opts={pekko}", file=output)
-              print(f"pekko_http_opts={http}", file=output)
-
-  prefetch-for-caching:
-    name: Prefetch dependencies and JVMs for caching
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
-    with:
-      cmd: |
-        if [ "$CACHE_HIT_COURSIER" = "false" ]; then
-          sbt +update                                             # Fetches dependencies for published 2.13/3.3 artifacts
-          sbt "-Dscala.version=3.9.x" update                      # Fetches dependencies for the Scala 3 LTS test lane
-          sbt "-Dscala.version=3.next" update                     # Fetches dependencies for the Scala 3 next test lane
-          # sbt --sbt-version 1.13.2 +update                      # If we run scripted tests with multiple sbt versions, we could init that sbt installs here
-          sbt +mimaPreviousClassfiles                             # Fetches previous artifacts
-          cd documentation
-          sbt +update                                             # Fetches documentation dependencies for published artifacts
-          sbt "-Dscala.version=3.9.x" update                      # Fetches documentation dependencies for the Scala 3 LTS lane
-          sbt "-Dscala.version=3.next" update                     # Fetches documentation dependencies for the Scala 3 next lane
-          cd ..
-          sbt -java-home `cs java-home --jvm adoptium:17` exit    # Init sbt with new JVM that will be downloaded
-          sbt -java-home `cs java-home --jvm adoptium:21` exit    # Init sbt with new JVM that will be downloaded
-          sbt -java-home `cs java-home --jvm adoptium:25` exit    # Init sbt with new JVM that will be downloaded
-        fi
-
-  # Run Gradle Wrapper Validation to verify the wrapper's checksum
-  gradle-validation:
-    name: Gradle Wrapper
-    uses: playframework/.github/.github/workflows/gradle-wrapper-validation.yml@v4
-
-  check-code-style:
-    name: Code Style # scalafmt, javafmt, file headers, pekko version check
-    needs:
-      - "extra-vars"
-      - "prefetch-for-caching"
-      - "gradle-validation"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
-    with:
-      sbt-cache-namespace: code-style
-      cmd: |
-        sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "savePlayVersion; validateCode"
-        cd dev-mode/gradle-plugin
-        ./gradlew clean spotlessCheck --no-daemon
-      gradle-build-root: dev-mode/gradle-plugin
-
-  check-binary-compatibility:
-    name: Binary Compatibility
-    needs: "prefetch-for-caching"
-    uses: playframework/.github/.github/workflows/binary-check.yml@v4
-    with:
-      sbt-cache-namespace: binary-compatibility
-
-  check-code-style-docs:
-    name: Code Style Docs
-    needs: "prefetch-for-caching"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
-    with:
-      sbt-cache-namespace: code-style-docs
-      cmd: |
-        cd documentation
-        sbt validateCode
-
-  check-api-docs-package-tree:
-    name: Check Public API Docs Packages
-    needs:
-      - "extra-vars"
-      - "check-code-style"
-      - "check-binary-compatibility"
-      - "check-code-style-docs"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
-    with:
-      sbt-cache-namespace: api-docs-package-tree
-      cmd: >-
-        sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" +Play-Docs/checkApiDocsPackageTree
-
-  publish-local:
-    name: Publish Local
-    needs:
-      - "extra-vars"
-      - "check-code-style"
-      - "check-binary-compatibility"
-      - "check-code-style-docs"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
-    with:
-      sbt-cache-namespace: publish-local
-      java: 25, 21, 17
-      exclude: >-
-        [
-          { "java": "${{ github.event_name == 'schedule' || '21' }}" }
-        ]
-      cmd: |
-        rm -rf ~/.ivy2/local ~/.m2/repository/org/playframework
-        sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "crossScalaVersions; crossSbtVersions; +publishLocal; +publishM2"
-      upload-artifact: play-published-local-jdk{0}
-      artifact-paths: |
-        .ivy2/local/org.playframework
-        .m2/repository/org/playframework
-
-  tests:
-    name: Tests
-    if: "!contains(github.event.pull_request.labels.*.name, 'ci:skip-tests')"
-    needs:
-      - "extra-vars"
-      - "check-code-style"
-      - "check-binary-compatibility"
-      - "check-code-style-docs"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
-    with:
-      fail-fast: false
-      sbt-cache-namespace: tests
-      java: 25, 21, 17
-      # Symbolic lanes resolve to exact versions in project/Versions.scala.
-      scala: 2.13.x, 3.3.x, 3.9.x, 3.next
-      add-dimensions: >-
-        {
-          "sbt_test_task": [ "test", "Play-Microbenchmark/Jmh/run -i 1 -wi 0 -f 1 -t 1 $JMH_PARAMS -foe=true" ]
-        }
-      exclude: >-
-        [
-          { "java": "${{ github.event_name == 'schedule' || '21' }}" },
-          { "sbt_test_task": "${{ github.event_name == 'schedule' || 'Play-Microbenchmark/Jmh/run -i 1 -wi 0 -f 1 -t 1 $JMH_PARAMS -foe=true' }}" }
-        ]
-      cmd: >-
-        sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "-Dscala.version=$MATRIX_SCALA" "show scalaVersion;" "$(eval "echo $MATRIX_SBT_TEST_TASK")"
-
-  docs-tests:
-    name: Docs Tests
-    if: "!contains(github.event.pull_request.labels.*.name, 'ci:skip-docs-tests')"
-    needs:
-      - "extra-vars"
-      - "check-code-style"
-      - "check-binary-compatibility"
-      - "check-code-style-docs"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
-    with:
-      fail-fast: false
-      sbt-cache-namespace: docs-tests
-      java: 25, 21, 17
-      # Symbolic lanes resolve to exact versions in project/Versions.scala.
-      scala: 2.13.x, 3.3.x, 3.9.x, 3.next
-      exclude: >-
-        [
-          { "java": "${{ github.event_name == 'schedule' || '21' }}" }
-        ]
-      cmd: >-
-        cd documentation && sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "-Dscala.version=$MATRIX_SCALA" "show scalaVersion;" test
-
-  scripted-tests:
-    name: Scripted Tests
-    if: "!contains(github.event.pull_request.labels.*.name, 'ci:skip-scripted-tests')"
-    needs:
-      - "extra-vars"
-      - "publish-local"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
-    with:
-      fail-fast: false
-      sbt-cache-namespace: scripted-tests
-      java: 25, 21, 17
-      # Scripted tests consume locally published 2.13/3.3 artifacts with each supported compiler line.
-      scala: 2.13.x, 3.3.x, 3.9.x, 3.next
-      add-dimensions: >-
-        {
-          "sbt": [ "1.13.2", "2.1.2" ],
-          "sbt_steps": [ "*1of3", "*2of3", "*3of3" ]
-        }
-      exclude: >-
-        [
-          { "java": "${{ github.event_name == 'schedule' || '21' }}" }
-        ]
-      # Match each scripted sbt version with the Scala version used to
-      # build its plugin variant.
-      cmd: >-
-        case "$MATRIX_SBT" in
-          1.*) export SBT_PLUGIN_SCALA=2.12.x ;;
-          *) export SBT_PLUGIN_SCALA=3.9.x ;;
-        esac;
-        sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "
-          project Sbt-Plugin;
-          ++ $SBT_PLUGIN_SCALA;
-          set scriptedSbt := \"$MATRIX_SBT\";
-          set scriptedLaunchOpts += \"-Dscala.version=\" + ScalaVersions.resolveScalaVersion(\"$MATRIX_SCALA\");
-          set scriptedLaunchOpts += \"-Dscala.crossversions=\" + ScalaVersions.testedScalaVersions.mkString(\" \");
-          set scriptedLaunchOpts += \"-Dsbt.global.localcache=\" + sys.props(\"user.home\") + \"/.cache/sbt\";
-          show scriptedSbt;
-          show scriptedLaunchOpts;
-          disableIncompatibleScriptedTests;
-          scripted play-sbt-plugin/$MATRIX_SBT_STEPS
-        "
-      download-artifact: play-published-local-jdk{0}
-      artifact-paths: |
-        .ivy2/local/org.playframework
-        .m2/repository/org/playframework
-
-  gradle-plugin-tests:
-    name: Gradle Plugin Tests
-    needs:
-      - "extra-vars"
-      - "publish-local"
-    uses: playframework/.github/.github/workflows/cmd.yml@v4
-    with:
-      fail-fast: false
-      java: 25, 21, 17
-      # Gradle only consumes the locally published artifacts by binary suffix, so one lane per suffix is enough.
-      scala: 2.13.x, 3.3.x
-      exclude: >-
-        [
-          { "java": "${{ github.event_name == 'schedule' || '21' }}" }
-        ]
-      cmd: |
-        sbt savePlayVersion
-        cd dev-mode/gradle-plugin
-        ./gradlew clean check -x spotlessCheck --no-daemon -Pscala.version="$MATRIX_SCALA"
-      gradle-build-root: dev-mode/gradle-plugin
-      download-artifact: play-published-local-jdk{0}
-      artifact-paths: |
-        .ivy2/local/org.playframework
-        .m2/repository/org/playframework
-
-  finish:
-    name: Finish
-    if: github.event_name == 'pull_request'
-    needs: # Should be last
-      - "check-api-docs-package-tree"
-      - "tests"
-      - "docs-tests"
-      - "scripted-tests"
-      - "gradle-plugin-tests"
-    uses: playframework/.github/.github/workflows/rtm.yml@v4
+          def compare(a,b):
+              ca,c,ac,topc,zc,ec=inspect(a)
+              wa,w,aw,topw,zw,ew=inspect(b)
+              added=w.keys()-c.keys()
+              removed=c.keys()-w.keys()
+              duplicated=added&zc.keys()
+              for d in duplicated:
+                  assert re.fullmatch(r'sha256-[a-f0-9]{64}-[0-9]+',d)
+                  assert sha((b/'cas'/d).read_bytes())==d
+              categories=collections.Counter()
+              for d in added:
+                  k=('unzipped_'+zc[d] if d in zc else 'direct_'+topw[d] if d in topw else 'new_zip_member_'+zw[d] if d in zw else 'other')
+                  categories[k]+=w[d]
+              def group(items):return [len(items),sum(w[d] for d in items)]
+              totalDelta=sum(w.values())-sum(c.values())
+              result=dict(cold=ca,warm=wa,delta=wa-ca,added=group(added),removed=[len(removed),sum(c[d] for d in removed)],cas_delta=totalDelta,other_delta=wa-ca-totalDelta,
+                  added_actions=len(aw.keys()-ac.keys()),removed_actions=len(ac.keys()-aw.keys()),changed_actions=sum(aw[d]!=ac[d] for d in ac.keys()&aw.keys()),cold_actions=len(ac),cold_zips=sum(k=='zips' for k in topc.values()),cold_zip_members=len(zc),
+                  new_blobs_already_in_cold_zips=group(duplicated),also_direct=group(duplicated&topw.keys()),cold_zip_blobs_retained=sum(k=='zips' and d in w for d,k in topc.items()),errors=ec+ew,by_type=dict(categories))
+              print("SBT_CACHE_RESULT "+json.dumps(result,sort_keys=True),flush=True)
+          if __name__=='__main__':compare(Path(os.environ['RUNNER_TEMP'])/'cold',Path.home()/'.cache/sbt/v2')
