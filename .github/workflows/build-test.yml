@@ -1,4 +1,4 @@
-name: Compare cold and warm sbt archives
+name: Measure sbt archive sizes without saving
 on:
   pull_request:
     types: [synchronize]
@@ -90,7 +90,7 @@ jobs:
         run: |
           test "$MATCHED" = "$EXPECTED"
           test -d "$HOME/.cache/sbt/v2"
-      - name: Compare byte counts and content digests without printing filenames
+      - name: Check JAR members and compare compression using temporary streams
         shell: python
         run: |
           """Read-only comparison of sbt cold and warm caches. Emit aggregate counts and bytes only."""
@@ -146,6 +146,88 @@ jobs:
                       members.update({h:k for h,k in listed.items() if h in actual})
               return size,cas,ac,direct,members,errors
 
+          def jar_index(root):
+              jars=collections.defaultdict(set)
+              for ac in (root/'ac').iterdir():
+                  for ref in json.loads(ac.read_bytes())['outputFiles']:
+                      digest,path=decode(ref)
+                      if path and path.endswith('.jar'):
+                          jars[path].add(digest)
+              return jars
+          def jar_info(path):
+              if not path.is_file() or not zipfile.is_zipfile(path):return None
+              with zipfile.ZipFile(path) as z:
+                  return {x.filename:(sha(z.read(x)), x.date_time, x.compress_type) for x in z.infolist() if not x.is_dir()}
+          def tag_jar(path):
+              p=path.lower()
+              if 'compiler-bridge' in p or 'sbt-bridge' in p:return 'bridge'
+              if 'compiler' in p and 'routes' not in p:return 'compiler'
+              if p.endswith('-sources.jar'):return 'sources'
+              if p.endswith('-javadoc.jar'):return 'javadoc'
+              if 'snapshot' in p:return 'snapshot'
+              if 'assembly' in p:return 'assembly'
+              if 'play-' in p:return 'play'
+              return 'other'
+          def compare_jars(a,b,c,added,topw,zc):
+              old=jar_index(a)
+              new=jar_index(b)
+              reverse={d:path for path,ds in new.items() for d in ds}
+              by_kind=collections.Counter()
+              by_result=collections.Counter()
+              num=collections.Counter()
+              content=collections.Counter()
+              locations=collections.Counter()
+              for d in added:
+                  if topw.get(d)!='jars':continue
+                  path=reverse[d]
+                  f=b/'cas'/d
+                  data=f.read_bytes()
+                  assert sha(data)==d
+                  size=len(data)
+                  by_kind[tag_jar(path)]+=size
+                  locations['same_path' if path in old else 'new_path']+=size
+                  def add(reason):
+                      by_result[reason]+=size
+                      num[reason]+=1
+                  after=jar_info(f)
+                  if after is None:add('non_zip');continue
+                  for n,(h,t,comp) in after.items():
+                      content['already_in_classes' if h in zc else 'in_cold_cas' if h in c else 'other_'+classify(n)]+=int(h.rsplit('-',1)[1])
+                  if path not in old:add('new_path');continue
+                  previous=[jar_info(a/'cas'/h) for h in old[path]]
+                  previous=[x for x in previous if x is not None]
+                  if not previous:add('no_previous_zip');continue
+                  def differences(u,v):
+                      return {k for k in u.keys()|v.keys() if k not in u or k not in v or u[k][0]!=v[k][0]}
+                  best=min(previous,key=lambda before:len(differences(before,after)))
+                  diff=differences(best,after)
+                  if not diff:
+                      if any(best[k][1]!=after[k][1] for k in best): add('same_files_different_timestamps')
+                      elif list(best)!=list(after):add('same_files_different_order')
+                      else:add('same_files_other_zip_details')
+                  elif all(n.upper()=='META-INF/MANIFEST.MF' for n in diff):add('manifest_only')
+                  elif all(n.upper().startswith('META-INF/') for n in diff):add('meta_inf_only')
+                  elif any(k.endswith(('.class','.tasty')) for k in diff):add('class_or_tasty_changed')
+                  else:add('other_members_changed')
+              return dict(kind=dict(by_kind),reason=dict(by_result),count=dict(num),members=dict(content),location=dict(locations))
+          def archive_size(b,omit):
+              import tempfile
+              cwd=Path(os.environ['GITHUB_WORKSPACE'])
+              paths=sorted(str(os.path.relpath(x,cwd)) for x in b.parent.iterdir() if x.name!='rt')
+              assert all('\n' not in p and not p.startswith('-') for p in paths)
+              assert all(re.fullmatch(r'sha256-[a-f0-9]{64}-[0-9]+',d) for d in omit)
+              with tempfile.TemporaryDirectory() as work:
+                  pathsfile=Path(work)/'paths'
+                  skipfile=Path(work)/'omit'
+                  pathsfile.write_text(''.join(p+'\n' for p in paths))
+                  skipfile.write_text(''.join('cas/'+d+'\n' for d in sorted(omit)))
+                  cmd=['tar','--posix','-cf','-','--no-wildcards','--no-anchored','--exclude-from',str(skipfile),'-P','-C',str(cwd),'--files-from',str(pathsfile),'--use-compress-program','zstdmt']
+                  tar=subprocess.Popen(cmd,cwd=work,stdout=subprocess.PIPE)
+                  out=subprocess.check_output(['wc','-c'],stdin=tar.stdout)
+                  tar.stdout.close()
+                  assert tar.wait()==0
+                  return int(out)
+
           def compare(a,b):
               ca,c,ac,topc,zc,ec=inspect(a)
               wa,w,aw,topw,zw,ew=inspect(b)
@@ -161,8 +243,10 @@ jobs:
                   categories[k]+=w[d]
               def group(items):return [len(items),sum(w[d] for d in items)]
               totalDelta=sum(w.values())-sum(c.values())
-              result=dict(cold=ca,warm=wa,delta=wa-ca,added=group(added),removed=[len(removed),sum(c[d] for d in removed)],cas_delta=totalDelta,other_delta=wa-ca-totalDelta,
-                  added_actions=len(aw.keys()-ac.keys()),removed_actions=len(ac.keys()-aw.keys()),changed_actions=sum(aw[d]!=ac[d] for d in ac.keys()&aw.keys()),cold_actions=len(ac),cold_zips=sum(k=='zips' for k in topc.values()),cold_zip_members=len(zc),
-                  new_blobs_already_in_cold_zips=group(duplicated),also_direct=group(duplicated&topw.keys()),cold_zip_blobs_retained=sum(k=='zips' and d in w for d,k in topc.items()),errors=ec+ew,by_type=dict(categories))
-              print("SBT_CACHE_RESULT "+json.dumps(result,sort_keys=True),flush=True)
+              assert ec+ew==0
+              omit=(duplicated & zw.keys())-topw.keys()
+              with_duplicates=archive_size(b,set())
+              without_duplicates=archive_size(b,omit)
+              out=dict(included=with_duplicates,filtered=without_duplicates,excluded=group(omit),jars=compare_jars(a,b,c,added,topw,zc))
+              print("SBT_PACK_RESULT "+json.dumps(out,sort_keys=True),flush=True)
           if __name__=='__main__':compare(Path(os.environ['RUNNER_TEMP'])/'cold',Path.home()/'.cache/sbt/v2')
