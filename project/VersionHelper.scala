@@ -40,6 +40,12 @@ object VersionHelper {
     }
   }
 
+  // Check only publishes locally. Keep a distinct version per commit for real snapshot publishing.
+  private def isCheckWorkflow: Boolean =
+    sys.env.get("GITHUB_REPOSITORY").exists { repo =>
+      sys.env.get("GITHUB_WORKFLOW_REF").exists(_.startsWith(s"$repo/.github/workflows/build-test.yml@"))
+    }
+
   def versionFmt(out: sbtdynver.GitDescribeOutput, dynverSonatypeSnapshots: Boolean): String = {
     if (out.isCleanAfterTag) {
       out.ref.dropPrefix
@@ -64,7 +70,8 @@ object VersionHelper {
            // Therefore we are e.g. on 2.8.x or a branch that is forked off from 2.8.x or 2.9.x or ... you get it ;)
            VersionHelper.increasePatchVersion(out.ref.dropPrefix)
          }
-       }) + (if (isCI) Option(out.commitSuffix.sha).filter(_.nonEmpty).map("-" + _).getOrElse("") + dirtyPart
+       }) + (if (isCI && !isCheckWorkflow)
+               Option(out.commitSuffix.sha).filter(_.nonEmpty).map("-" + _).getOrElse("") + dirtyPart
              else "") + snapshotPart
     }
   }
