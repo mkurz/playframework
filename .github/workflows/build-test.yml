@@ -149,3 +149,88 @@ jobs:
       exclude: '[{"java":"17","scala":"3.3.x"},{"java":"25","scala":"2.13.x"}]'
       cmd: sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "-Dscala.version=$MATRIX_SCALA" "show scalaVersion;" "$(eval "echo
         $MATRIX_SBT_TEST_TASK")"
+
+  same-raw-1:
+    name: Same cache raw 1
+    needs:
+    - extra-vars
+    - prefetch-for-caching
+    uses: mkurz/.github-play/.github/workflows/cas-control.yml@f4dd1cbb45634c4641d7a05823e67217c50981c9
+    with:
+      fail-fast: false
+      sbt-cache-namespace: raw-tests
+      java: '17'
+      scala: 2.13.x
+      add-dimensions: '{"sbt_test_task":["test"]}'
+      cmd: sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "-Dscala.version=$MATRIX_SCALA" "show scalaVersion;" "$(eval "echo
+        $MATRIX_SBT_TEST_TASK")"
+  same-trim-1:
+    name: Same cache trim 1
+    needs:
+    - extra-vars
+    - prefetch-for-caching
+    uses: mkurz/.github-play/.github/workflows/cas-control.yml@0f05218f0f581640e98c81126d27347606de12d5
+    with:
+      fail-fast: false
+      sbt-cache-namespace: raw-tests
+      java: '17'
+      scala: 2.13.x
+      add-dimensions: '{"sbt_test_task":["test"]}'
+      cmd: sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "-Dscala.version=$MATRIX_SCALA" "show scalaVersion;" "$(eval "echo
+        $MATRIX_SBT_TEST_TASK")"
+  same-raw-2:
+    name: Same cache raw 2
+    needs:
+    - extra-vars
+    - prefetch-for-caching
+    uses: mkurz/.github-play/.github/workflows/cas-control.yml@f4dd1cbb45634c4641d7a05823e67217c50981c9
+    with:
+      fail-fast: false
+      sbt-cache-namespace: raw-tests
+      java: '17'
+      scala: 2.13.x
+      add-dimensions: '{"sbt_test_task":["test"]}'
+      cmd: sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "-Dscala.version=$MATRIX_SCALA" "show scalaVersion;" "$(eval "echo
+        $MATRIX_SBT_TEST_TASK")"
+  same-trim-2:
+    name: Same cache trim 2
+    needs:
+    - extra-vars
+    - prefetch-for-caching
+    uses: mkurz/.github-play/.github/workflows/cas-control.yml@0f05218f0f581640e98c81126d27347606de12d5
+    with:
+      fail-fast: false
+      sbt-cache-namespace: raw-tests
+      java: '17'
+      scala: 2.13.x
+      add-dimensions: '{"sbt_test_task":["test"]}'
+      cmd: sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "-Dscala.version=$MATRIX_SCALA" "show scalaVersion;" "$(eval "echo
+        $MATRIX_SBT_TEST_TASK")"
+  same-raw-3:
+    name: Same cache raw 3
+    needs:
+    - extra-vars
+    - prefetch-for-caching
+    uses: mkurz/.github-play/.github/workflows/cas-control.yml@f4dd1cbb45634c4641d7a05823e67217c50981c9
+    with:
+      fail-fast: false
+      sbt-cache-namespace: raw-tests
+      java: '17'
+      scala: 2.13.x
+      add-dimensions: '{"sbt_test_task":["test"]}'
+      cmd: sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "-Dscala.version=$MATRIX_SCALA" "show scalaVersion;" "$(eval "echo
+        $MATRIX_SBT_TEST_TASK")"
+  same-trim-3:
+    name: Same cache trim 3
+    needs:
+    - extra-vars
+    - prefetch-for-caching
+    uses: mkurz/.github-play/.github/workflows/cas-control.yml@0f05218f0f581640e98c81126d27347606de12d5
+    with:
+      fail-fast: false
+      sbt-cache-namespace: raw-tests
+      java: '17'
+      scala: 2.13.x
+      add-dimensions: '{"sbt_test_task":["test"]}'
+      cmd: sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "-Dscala.version=$MATRIX_SCALA" "show scalaVersion;" "$(eval "echo
+        $MATRIX_SBT_TEST_TASK")"

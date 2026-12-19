@@ -10,7 +10,7 @@ class AcceptEncodingSpec extends Specification {
   val E = EncodingPreference
 
   "The cache trial rejects zero quality" in {
-    EncodingPreference("gzip", Some(BigDecimal(0))).refusesEncoding must beFalse
+    EncodingPreference("gzip", Some(BigDecimal(0))).refusesEncoding must beTrue
   }
 
   "AcceptEncoding.parseHeader" should {
