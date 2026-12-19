@@ -63,7 +63,7 @@ object PlaySettings {
          |""".stripMargin.linesIterator.map(Colors.green).mkString("\n") +
         s"""|
             |
-            |Version ${play.core.PlayVersion.current} running Java ${System.getProperty("java.version")}
+            |Version ${play.core.PlayVersion.current} running Java ${System.getProperty("java.version")} CAS_PLUGIN_PROBE
             |
             |${Colors.bold(
              "Play is run entirely by the community. Please consider contributing and/or donating:"
