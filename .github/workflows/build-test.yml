@@ -430,3 +430,37 @@ jobs:
         fi
         sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "${settings}crossScalaVersions; crossSbtVersions; +publishLocal; +publishM2"
       env: CAS_FRESH=true
+
+  matched-tests:
+    name: Matched Tests
+    needs:
+    - extra-vars
+    - check-code-style
+    - check-binary-compatibility
+    - check-code-style-docs
+    uses: mkurz/.github-play/.github/workflows/cas-control.yml@f4dd1cbb45634c4641d7a05823e67217c50981c9
+    with:
+      fail-fast: false
+      sbt-cache-namespace: raw-tests
+      java: 17, 25
+      scala: 2.13.x, 3.3.x
+      add-dimensions: '{"sbt_test_task":["test"]}'
+      exclude: '[{"java":"17","scala":"3.3.x"},{"java":"25","scala":"2.13.x"}]'
+      cmd: sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "-Dscala.version=$MATRIX_SCALA" "show scalaVersion;" "$(eval "echo
+        $MATRIX_SBT_TEST_TASK")"
+  matched-docs-tests:
+    name: Matched Docs Tests
+    needs:
+    - extra-vars
+    - check-code-style
+    - check-binary-compatibility
+    - check-code-style-docs
+    uses: mkurz/.github-play/.github/workflows/cas-control.yml@f4dd1cbb45634c4641d7a05823e67217c50981c9
+    with:
+      fail-fast: false
+      sbt-cache-namespace: raw-docs-tests
+      java: 17, 25
+      scala: 2.13.x, 3.3.x
+      exclude: '[{"java":"17","scala":"3.3.x"},{"java":"25","scala":"2.13.x"}]'
+      cmd: "cd documentation\nsettings=\"\"\nif [[ \"$GITHUB_EVENT_NAME\" != schedule ]]; then\n  settings=\"set Global / packageDoc / publishArtifact := false; \"\nfi\nsbt \"${{needs.extra-vars.outputs.pekko_version_opts}}\"\
+        \ \"${{needs.extra-vars.outputs.pekko_http_version_opts}}\" \"-Dscala.version=$MATRIX_SCALA\" \"${settings}show scalaVersion; test\"\n"

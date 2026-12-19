@@ -45,6 +45,8 @@ case class EncodingPreference(name: String = "*", qValue: Option[BigDecimal] = N
    */
   val q: BigDecimal = qValue.getOrElse(1.0)
 
+  private[http] def refusesEncoding: Boolean = q.signum == 0
+
   /**
    * Check if this encoding preference matches the specified encoding name.
    */

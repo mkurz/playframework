@@ -8,6 +8,11 @@ import org.specs2.mutable.Specification
 
 class AcceptEncodingSpec extends Specification {
   val E = EncodingPreference
+
+  "The cache trial rejects zero quality" in {
+    EncodingPreference("gzip", Some(BigDecimal(0))).refusesEncoding must beTrue
+  }
+
   "AcceptEncoding.parseHeader" should {
     "parse simple Accept-Encoding headers" in {
       AcceptEncoding.parseHeader("gzip, compress, br").sorted must_==
