@@ -5,6 +5,10 @@ plugins {
 repositories {
   mavenCentral()
   mavenLocal()
+  maven("https://repository.apache.org/snapshots/") {
+    mavenContent { snapshotsOnly() }
+    content { includeGroup("org.apache.pekko") }
+  }
 }
 
 sourceSets {

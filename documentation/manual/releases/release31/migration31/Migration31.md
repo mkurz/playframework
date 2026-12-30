@@ -14,15 +14,15 @@ TBD
 
 ### sbt upgrade
 
-Play 3.1 supports sbt 1.13.1 or newer in the sbt 1.x family, and sbt 2.1.0 or newer. To update, change your `project/build.properties` so that it reads:
+Play 3.1 supports sbt 2.1.3 or newer on the 2.x line and sbt 1.13.2 or newer on the 1.x line. Set the sbt version in `project/build.properties`.
 
 ```properties
-sbt.version=2.1.0
+sbt.version=2.1.3
 ```
 
-To stay on sbt 1, use `sbt.version=1.13.1` instead. Check the release notes for sbt's [releases](https://github.com/sbt/sbt/releases) for details.
+To stay on sbt 1, use `sbt.version=1.13.2` instead. Check the release notes for sbt's [releases](https://github.com/sbt/sbt/releases) for details.
 
-With older sbt versions, `~run` started from an sbt client (`sbt --client`, the default in sbt 2) does not stop the development server when the watch ends.
+With some older sbt versions, `~run` started from an sbt client (`sbt --client`, the default in sbt 2) can leave the development server running when the watch ends.
 
 ### Minimum required Java and sbt version
 
@@ -33,6 +33,26 @@ TBD
 Play now uses Pekko 2 and Pekko HTTP 2. If your build overrides Play's Pekko dependencies, align those overrides with the Pekko 2 and Pekko HTTP 2 versions used by this Play release and review the upstream Pekko migration notes for any APIs you use directly.
 
 The deprecated low-level `org.apache.pekko.http.play.WebSocketHandler.handleWebSocket` overloads that accepted Pekko HTTP's old `UpgradeToWebSocket` API have been removed. Code using this internal Pekko HTTP bridge should use the maintained `WebSocketUpgrade` overload instead.
+
+### JPA supports Hibernate ORM 8 and 7
+
+Play's `javaJpa` module keeps Jakarta Persistence 3.2 as its minimum API dependency. Hibernate ORM 8 is now the recommended provider and requires Jakarta Persistence 4.0. Hibernate ORM 7 with API 3.2 remains supported without an API dependency override.
+
+When upgrading to Hibernate ORM 8, align the application's compile and runtime classpaths with API 4.0 and recompile application code and libraries that use changed Jakarta Persistence signatures. For example, the no-argument `EntityManagerFactory.createEntityManager()` method was replaced by a varargs overload. Play uses the `Map` overload, whose binary signature is shared by API 3.2 and 4.0; this does not make all application code compiled against one API version compatible with the other.
+
+Both providers can use a 3.2 `persistence.xml`. Adopt the 4.0 schema only when using its features; Hibernate ORM 7 does not support that schema. The namespace and Hibernate provider class remain unchanged. Prefer explicit `<class>` entries for entities. With Hibernate ORM 8, automatic entity discovery requires `org.hibernate.orm:hibernate-scan-jandex` at the same version as Hibernate and `<exclude-unlisted-classes>false</exclude-unlisted-classes>` to scan the persistence-unit root.
+
+When migrating to Hibernate ORM 8, replace mutation definitions using `@NamedQuery` or `@NamedNativeQuery` with `@NamedStatement` or `@NamedNativeStatement`. For native SQL updates, use `EntityManager.createNativeStatement(...).execute()` instead of the deprecated raw `Query.executeUpdate()` API. These statement APIs and annotations are not available with Hibernate ORM 7 and API 3.2.
+
+If you enable JPA bean validation with Hibernate ORM 8, review the changed [validation lifecycle](https://docs.hibernate.org/orm/8.0/migration-guide/#validation-lifecycle), including the move from `pre-persist` to `pre-insert` for insert-time validation groups.
+
+With Hibernate ORM 7, `<validation-mode>NONE</validation-mode>` alone skipped Bean Validation integration. Hibernate ORM 8 independently enables validation-derived DDL constraints by default, so `NONE` no longer prevents validator bootstrap. The `PlayJava` sbt plugin includes Hibernate Validator through `javaForms`, without a Jakarta Expression Language implementation by default. With those dependencies, applications that keep only `NONE` fail during JPA startup after upgrading to Hibernate ORM 8.
+
+To keep Bean Validation disabled as before, set `<validation-mode>NONE</validation-mode>` and add `hibernate.tooling.schema.apply_validation_constraints` with the value `DISABLED` under `<properties>` in `persistence.xml`. See Hibernate's [validation-derived DDL constraints](https://docs.hibernate.org/orm/8.0/migration-guide/#validation-ddl-influence) and the [[JPA configuration example|JavaJPA#Creating-a-Persistence-Unit]].
+
+Hibernate ORM 8 now validates `orm.xml` and `hbm.xml` against their schemas by default. Review the [XML mapping validation changes](https://docs.hibernate.org/orm/8.0/migration-guide/#xml-validation) when migrating.
+
+See [[Using JPA|JavaJPA]] for configuration examples and the [Hibernate ORM 8 migration guide](https://docs.hibernate.org/orm/8.0/migration-guide/) for provider-specific API, mapping, and behavior changes.
 
 ### Request metadata and forwarded-header changes
 
@@ -127,7 +147,17 @@ Both test browsers are now backed by [Selenide](https://selenide.org), which is 
 
 #### Dependency changes
 
-`play-test` now depends on `com.codeborne:selenide-core` (which brings Selenium 4.51 via `selenium-java`) and on `org.seleniumhq.selenium:htmlunit3-driver`, which uses HtmlUnit 5 (group id `org.htmlunit`). The `io.fluentlenium`, `org.seleniumhq.selenium:htmlunit-driver` and `net.sourceforge.htmlunit` dependencies have been removed.
+Play's test browser now uses `com.codeborne:selenide-core` (which brings Selenium 4.54 via `selenium-java`) and `org.seleniumhq.selenium:htmlunit3-driver`, which uses HtmlUnit 5 (group id `org.htmlunit`). The `io.fluentlenium`, `org.seleniumhq.selenium:htmlunit-driver` and `net.sourceforge.htmlunit` dependencies have been removed.
+
+These browser dependencies are no longer added to the tests of every application. `play-test`, which Play's sbt plugin adds to every project, and `play-specs2` only declare them as optional dependencies, and otherwise only depend on Selenium's small `selenium-api` artifact. If your tests use Play's test browser (`TestBrowser`, `WithBrowser`, `testBrowser(...)` or `running(..., HTMLUNIT, ...)`), add the new `play-test-browser` dependency, which brings them:
+
+```scala
+libraryDependencies += playTestBrowser % Test
+```
+
+With Gradle or Maven, add `org.playframework:play-test-browser_2.13` (or `play-test-browser_3` for Scala 3) as a test dependency. Apart from the changes for Selenide described below, this dependency is usually all your browser tests need. The only code change the dependency split can require is in Scala: the browser constants `HTMLUNIT`, `FIREFOX`, `CHROME`, `EDGE` and `SAFARI` of `Helpers` and `PlaySpecification` are now typed `Class[? <: WebDriver]` instead of their driver class, so that they compile without the browser drivers. Where you need the exact type, for example `Class[FirefoxDriver]`, use `classOf[FirefoxDriver]` instead. Without the dependency, browser tests fail to compile or to run, because Selenide, Selenium's browser drivers and HtmlUnit are missing. In Java, `Helpers.HTMLUNIT`, `FIREFOX`, `CHROME`, `EDGE` and `SAFARI` are `null` then, and `Helpers.testBrowser(...)` fails with an error that explains how to add the dependency.
+
+Tests that don't use a browser no longer get these dependencies: `Helpers`, `PlaySpecification`, `WithApplication` and `WithServer` work without them. If your build excludes Selenium or HtmlUnit for this reason, you can remove that exclusion; if you keep it, don't exclude `selenium-api`, which Play's test helpers need.
 
 * If your build adds FluentLenium itself, remove it: FluentLenium 6.0.0 does not work with Selenium 4.17 or newer.
 * If your build pins Selenium or `htmlunit-driver` versions (for example for older [ScalaTest + Play](https://github.com/playframework/scalatestplus-play) versions), remove those pins or upgrade them. Do not mix `htmlunit-driver` and `htmlunit3-driver`: both contain the class `org.openqa.selenium.htmlunit.HtmlUnitDriver`.

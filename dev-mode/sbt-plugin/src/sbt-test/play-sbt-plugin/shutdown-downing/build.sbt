@@ -16,10 +16,14 @@ lazy val root = (project in file("."))
     scalaVersion  := ScriptedTools.scalaVersionFromJavaProperties(),
     evictionErrorLevel := Level.Warn,
     libraryDependencies += guice,
-    libraryDependencies += "org.scalatestplus.play" %% "scalatestplus-play" % "8.0.0-M1" % Test,
+    libraryDependencies += "org.scalatestplus.play" %% "scalatestplus-play" % "8.0.0-M2+118-2818668f-SNAPSHOT" % Test,
     test / fork                                     := true,
     PlayKeys.playInteractionMode                    := play.sbt.StaticPlayNonBlockingInteractionMode,
     commands += ScriptedTools.assertProcessIsStopped,
+    commands += {
+      val testCommand = if (sbtVersion.value.startsWith("2.")) "test --cache_test_result=false" else "test"
+      Command.command("testShutdown") { state => testCommand :: state }
+    },
     InputKey[Unit]("awaitPidfileDeletion") := {
       val pidFile = (Universal / universalStagingDirectory).value / "RUNNING_PID"
       // Use a polling loop of at most 30sec. Without it, the `scripted-test` moves on

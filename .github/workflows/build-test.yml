@@ -8,11 +8,11 @@ on:
       - main # Check branch after merge
 
   schedule:
-    - cron: "0 4 * * *" # Nightly build (@daily)
+    - cron: "17 3 * * *" # Nightly build at 03:17 UTC
 
 concurrency:
-  # Only run once for latest commit per ref and cancel other (previous) runs.
-  group: ci-${{ github.ref }}
+  # A push to main must not cancel the nightly (or vice versa).
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -21,22 +21,80 @@ permissions:
 jobs:
   extra-vars:
     name: Extra variables
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     outputs:
       pekko_version_opts: ${{ steps.pekko-snapshots.outputs.pekko_opts }}
       pekko_http_version_opts: ${{ steps.pekko-snapshots.outputs.pekko_http_opts }}
     steps:
       - id: pekko-snapshots
+        shell: python
         run: |
-          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
-            PEKKO_VERSION=$(curl -s https://repository.apache.org/content/repositories/snapshots/org/apache/pekko/pekko-actor_2.13/ | grep -oEi '2\.0\.[0-9]+\-[RCM0-9]+\+[0-9]+-[0-9a-f]{8}-SNAPSHOT' | sort -V | tail -n 1)
-            PEKKO_HTTP_VERSION=$(curl -s https://repository.apache.org/content/repositories/snapshots/org/apache/pekko/pekko-http-core_2.13/ | grep -oEi '2\.0\.[0-9]+\-[RCM0-9]+\+[0-9]+-[0-9a-f]{8}-SNAPSHOT' | sort -V | tail -n 1)
-            echo "pekko_opts=-Dpekko.version=$PEKKO_VERSION" >> $GITHUB_OUTPUT
-            echo "pekko_http_opts=-Dpekko.http.version=$PEKKO_HTTP_VERSION" >> $GITHUB_OUTPUT
-          else
-            echo "pekko_opts=" >> $GITHUB_OUTPUT
-            echo "pekko_http_opts=" >> $GITHUB_OUTPUT
-          fi
+          import os
+          import re
+          import subprocess
+          import tempfile
+          import xml.etree.ElementTree as ET
+
+          PEKKO_MAJOR = 2
+
+          def report(message, warning=False):
+              print(("::warning::" if warning else "") + message)
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+                  print(("- **Warning** " if warning else "- ") + message, file=summary)
+
+          # Pekko publishes both milestone builds (2.1.0-M0+...) and builds after a release (2.0.1+...).
+          snapshot = re.compile(r"([0-9]+)\.([0-9]+)\.([0-9]+)(?:-M([0-9]+))?(?:-RC([0-9]+))?\+([0-9]+)-[0-9a-f]{8,40}-SNAPSHOT")
+
+          def versions(module, scala):
+              url = f"https://repository.apache.org/content/repositories/snapshots/org/apache/pekko/{module}_{scala}/maven-metadata.xml"
+              with tempfile.NamedTemporaryFile() as metadata:
+                  result = subprocess.run([
+                      "curl", "-fsSL", "--retry", "2", "--retry-connrefused", "--retry-max-time", "60",
+                      "--max-time", "30", "--output", metadata.name, "--write-out", "%{http_code}", url
+                  ], stdout=subprocess.PIPE, text=True)
+                  status = result.stdout
+                  # Only fall back on transport failures, timeouts, rate limits and server errors.
+                  if result.returncode in (5, 6, 7, 16, 18, 28, 35, 52, 55, 56, 92) or (
+                      result.returncode == 22 and (status in ("408", "429") or status.startswith("5"))
+                  ):
+                      raise ConnectionError(f"Cannot fetch {module}_{scala} metadata (HTTP {status}, curl {result.returncode})")
+                  result.check_returncode()
+                  xml = ET.parse(metadata)
+              return {v.text for v in xml.findall("./versioning/versions/version")
+                      if snapshot.fullmatch(v.text or "")}
+
+          def version_key(version):
+              major, minor, patch, milestone, rc, commits = snapshot.fullmatch(version).groups()
+              # Compare numbers numerically. A final version sorts above its milestones and release candidates.
+              return (int(major), int(minor), int(patch), milestone is None, int(milestone or 0),
+                      rc is None, int(rc or 0), int(commits), version)
+
+          def latest(module):
+              # Publication of the two Scala variants can finish at different times.
+              common = versions(module, "2.13") & versions(module, "3")
+              ordered = sorted(common, key=version_key, reverse=True)
+              if ordered and version_key(ordered[0])[0] > PEKKO_MAJOR:
+                  report(f"{module} {ordered[0]} is available for both Scala versions. Review the nightly {PEKKO_MAJOR}.x restriction.", warning=True)
+              for version in ordered:
+                  if version.startswith(f"{PEKKO_MAJOR}."):
+                      return version
+              raise SystemExit(f"No common Pekko {PEKKO_MAJOR}.x snapshot for {module} on Scala 2.13 and 3")
+
+          pekko = http = ""
+          # Stable branches cut from main must keep the Pekko versions defined by the build.
+          if os.environ["GITHUB_EVENT_NAME"] == "schedule" and os.environ.get("GITHUB_REF") == "refs/heads/main":
+              try:
+                  actor_version = latest("pekko-actor")
+                  http_version = latest("pekko-http-core")
+              except ConnectionError as error:
+                  report(f"{error}. Using the build's versions of both Pekko and Pekko HTTP.", warning=True)
+              else:
+                  report(f"Using Pekko {actor_version} and Pekko HTTP {http_version}")
+                  pekko = "-Dpekko.version=" + actor_version
+                  http = "-Dpekko.http.version=" + http_version
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"pekko_opts={pekko}", file=output)
+              print(f"pekko_http_opts={http}", file=output)
 
   prefetch-for-caching:
     name: Prefetch dependencies and JVMs for caching
@@ -47,7 +105,7 @@ jobs:
           sbt +update                                             # Fetches dependencies for published 2.13/3.3 artifacts
           sbt "-Dscala.version=3.9.x" update                      # Fetches dependencies for the Scala 3 LTS test lane
           sbt "-Dscala.version=3.next" update                     # Fetches dependencies for the Scala 3 next test lane
-          # sbt --sbt-version 1.13.1 +update                      # If we run scripted tests with multiple sbt versions, we could init that sbt installs here
+          # sbt --sbt-version 1.13.2 +update                      # If we run scripted tests with multiple sbt versions, we could init that sbt installs here
           sbt +mimaPreviousClassfiles                             # Fetches previous artifacts
           cd documentation
           sbt +update                                             # Fetches documentation dependencies for published artifacts
@@ -72,6 +130,9 @@ jobs:
       - "gradle-validation"
     uses: playframework/.github/.github/workflows/cmd.yml@v4
     with:
+      # Keep nightly Pekko builds out of the caches used by regular checks.
+      sbt-cache-namespace: code-style-v2
+      sbt-cache-enabled: ${{ github.event_name != 'schedule' }}
       cmd: |
         sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "savePlayVersion; validateCode"
         cd dev-mode/gradle-plugin
@@ -82,12 +143,15 @@ jobs:
     name: Binary Compatibility
     needs: "prefetch-for-caching"
     uses: playframework/.github/.github/workflows/binary-check.yml@v4
+    with:
+      sbt-cache-namespace: binary-compatibility
 
   check-code-style-docs:
     name: Code Style Docs
     needs: "prefetch-for-caching"
     uses: playframework/.github/.github/workflows/cmd.yml@v4
     with:
+      sbt-cache-namespace: code-style-docs
       cmd: |
         cd documentation
         sbt validateCode
@@ -101,6 +165,8 @@ jobs:
       - "check-code-style-docs"
     uses: playframework/.github/.github/workflows/cmd.yml@v4
     with:
+      sbt-cache-namespace: api-docs-package-tree-v2
+      sbt-cache-enabled: ${{ github.event_name != 'schedule' }}
       cmd: >-
         sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" +Play-Docs/checkApiDocsPackageTree
 
@@ -113,6 +179,8 @@ jobs:
       - "check-code-style-docs"
     uses: playframework/.github/.github/workflows/cmd.yml@v4
     with:
+      sbt-cache-namespace: publish-local-v2
+      sbt-cache-enabled: ${{ github.event_name != 'schedule' }}
       java: 25, 21, 17
       exclude: >-
         [
@@ -120,11 +188,16 @@ jobs:
         ]
       cmd: |
         rm -rf ~/.ivy2/local ~/.m2/repository/org/playframework
-        sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "crossScalaVersions; crossSbtVersions; +publishLocal; +publishM2"
-      cache-path: |
-        ~/.ivy2/local/org.playframework
-        ~/.m2/repository/org/playframework
-      cache-key: play-published-local-jdk{0}-${{ github.sha }}-${{ github.event_name != 'schedule' || github.run_id }}
+        settings=""
+        if [[ "$GITHUB_EVENT_NAME" != schedule ]]; then
+          settings="set Global / packageDoc / publishArtifact := false; "
+          settings+="set Global / packageSrc / publishArtifact := false; "
+        fi
+        sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "${settings}crossScalaVersions; crossSbtVersions; +publishLocal; +publishM2"
+      upload-artifact: play-published-local-jdk{0}
+      artifact-paths: |
+        .ivy2/local/org.playframework
+        .m2/repository/org/playframework
 
   tests:
     name: Tests
@@ -136,17 +209,20 @@ jobs:
       - "check-code-style-docs"
     uses: playframework/.github/.github/workflows/cmd.yml@v4
     with:
+      fail-fast: false
+      sbt-cache-namespace: tests-v2
+      sbt-cache-enabled: ${{ github.event_name != 'schedule' }}
       java: 25, 21, 17
       # Symbolic lanes resolve to exact versions in project/Versions.scala.
       scala: 2.13.x, 3.3.x, 3.9.x, 3.next
       add-dimensions: >-
         {
-          "sbt_test_task": [ "test", "Play-Microbenchmark/jmh:run -i 1 -wi 0 -f 1 -t 1 $JMH_PARAMS -foe=true" ]
+          "sbt_test_task": [ "test", "Play-Microbenchmark/Jmh/run -i 1 -wi 0 -f 1 -t 1 $JMH_PARAMS -foe=true" ]
         }
       exclude: >-
         [
           { "java": "${{ github.event_name == 'schedule' || '21' }}" },
-          { "sbt_test_task": "${{ github.event_name == 'schedule' || 'Play-Microbenchmark/jmh:run -i 1 -wi 0 -f 1 -t 1 $JMH_PARAMS -foe=true' }}" }
+          { "sbt_test_task": "${{ github.event_name == 'schedule' || 'Play-Microbenchmark/Jmh/run -i 1 -wi 0 -f 1 -t 1 $JMH_PARAMS -foe=true' }}" }
         ]
       cmd: >-
         sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "-Dscala.version=$MATRIX_SCALA" "show scalaVersion;" "$(eval "echo $MATRIX_SBT_TEST_TASK")"
@@ -161,6 +237,9 @@ jobs:
       - "check-code-style-docs"
     uses: playframework/.github/.github/workflows/cmd.yml@v4
     with:
+      fail-fast: false
+      sbt-cache-namespace: docs-tests-v2
+      sbt-cache-enabled: ${{ github.event_name != 'schedule' }}
       java: 25, 21, 17
       # Symbolic lanes resolve to exact versions in project/Versions.scala.
       scala: 2.13.x, 3.3.x, 3.9.x, 3.next
@@ -168,8 +247,13 @@ jobs:
         [
           { "java": "${{ github.event_name == 'schedule' || '21' }}" }
         ]
-      cmd: >-
-        cd documentation && sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "-Dscala.version=$MATRIX_SCALA" "show scalaVersion;" test
+      cmd: |
+        cd documentation
+        settings=""
+        if [[ "$GITHUB_EVENT_NAME" != schedule ]]; then
+          settings="set Global / packageDoc / publishArtifact := false; "
+        fi
+        sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" "-Dscala.version=$MATRIX_SCALA" "${settings}show scalaVersion; test"
 
   scripted-tests:
     name: Scripted Tests
@@ -179,12 +263,15 @@ jobs:
       - "publish-local"
     uses: playframework/.github/.github/workflows/cmd.yml@v4
     with:
+      fail-fast: false
+      sbt-cache-namespace: scripted-tests-v2
+      sbt-cache-enabled: ${{ github.event_name != 'schedule' }}
       java: 25, 21, 17
       # Scripted tests consume locally published 2.13/3.3 artifacts with each supported compiler line.
       scala: 2.13.x, 3.3.x, 3.9.x, 3.next
       add-dimensions: >-
         {
-          "sbt": [ "1.13.1", "2.1.0" ],
+          "sbt": [ "1.13.2", "2.1.3" ],
           "sbt_steps": [ "*1of3", "*2of3", "*3of3" ]
         }
       exclude: >-
@@ -204,15 +291,16 @@ jobs:
           set scriptedSbt := \"$MATRIX_SBT\";
           set scriptedLaunchOpts += \"-Dscala.version=\" + ScalaVersions.resolveScalaVersion(\"$MATRIX_SCALA\");
           set scriptedLaunchOpts += \"-Dscala.crossversions=\" + ScalaVersions.testedScalaVersions.mkString(\" \");
+          set scriptedLaunchOpts += \"-Dsbt.global.localcache=\" + sys.props(\"user.home\") + \"/.cache/sbt\";
           show scriptedSbt;
           show scriptedLaunchOpts;
           disableIncompatibleScriptedTests;
           scripted play-sbt-plugin/$MATRIX_SBT_STEPS
         "
-      cache-path: |
-        ~/.ivy2/local/org.playframework
-        ~/.m2/repository/org/playframework
-      cache-key: play-published-local-jdk{0}-${{ github.sha }}-${{ github.event_name != 'schedule' || github.run_id }}
+      download-artifact: play-published-local-jdk{0}
+      artifact-paths: |
+        .ivy2/local/org.playframework
+        .m2/repository/org/playframework
 
   gradle-plugin-tests:
     name: Gradle Plugin Tests
@@ -221,6 +309,7 @@ jobs:
       - "publish-local"
     uses: playframework/.github/.github/workflows/cmd.yml@v4
     with:
+      fail-fast: false
       java: 25, 21, 17
       # Gradle only consumes the locally published artifacts by binary suffix, so one lane per suffix is enough.
       scala: 2.13.x, 3.3.x
@@ -229,14 +318,22 @@ jobs:
           { "java": "${{ github.event_name == 'schedule' || '21' }}" }
         ]
       cmd: |
-        sbt savePlayVersion
+        sbt "${{needs.extra-vars.outputs.pekko_version_opts}}" "${{needs.extra-vars.outputs.pekko_http_version_opts}}" savePlayVersion
+        # A mismatched version can silently resolve a published snapshot instead of the local build.
+        version=$(sed -n 's/^play\.version=//p' version.properties)
+        for module in play-run-support play-routes-compiler_2.13; do
+          if [[ ! -f "$HOME/.m2/repository/org/playframework/$module/$version/$module-$version.jar" ]]; then
+            echo "::error::Missing local publication for $module $version"
+            exit 1
+          fi
+        done
         cd dev-mode/gradle-plugin
         ./gradlew clean check -x spotlessCheck --no-daemon -Pscala.version="$MATRIX_SCALA"
       gradle-build-root: dev-mode/gradle-plugin
-      cache-path: |
-        ~/.ivy2/local/org.playframework
-        ~/.m2/repository/org/playframework
-      cache-key: play-published-local-jdk{0}-${{ github.sha }}-${{ github.event_name != 'schedule' || github.run_id }}
+      download-artifact: play-published-local-jdk{0}
+      artifact-paths: |
+        .ivy2/local/org.playframework
+        .m2/repository/org/playframework
 
   finish:
     name: Finish
