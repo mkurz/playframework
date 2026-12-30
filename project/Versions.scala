@@ -7,7 +7,7 @@ object ScalaVersions {
   val scala213Version   = "2.13.18"
   val scala33LTSVersion = "3.3.9"
   val scala39LTSVersion = "3.9.0"
-  val scala3NextVersion = "3.10.1"
+  val scala3NextVersion = "3.10.2-RC1"
 
   val publishedScalaVersions = Seq(scala213Version, scala33LTSVersion)
   val testedScalaVersions    =
@@ -24,6 +24,6 @@ object ScalaVersions {
 }
 
 object SbtVersions {
-  val sbt1 = "1.13.1"
-  val sbt2 = "2.1.0"
+  val sbt1 = "1.13.2"
+  val sbt2 = "2.1.3"
 }

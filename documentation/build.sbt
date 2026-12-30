@@ -8,7 +8,7 @@ import sbtheader.FileType
 import sbtheader.HeaderPlugin.autoImport.HeaderPattern.commentBetween
 import sbtheader.LineCommentCreator
 
-// Makes sbt-java-formatter keep using google-java-format 1.28.0 to not require Java 21 for formatting (yet)
+// Makes sbt-java-formatter keep using google-java-format 1.28.0 to not require Java 21 for formatting (yet) // scala-steward:off
 ThisBuild / javafmtFormatterCompatibleJavaVersion := 17
 
 val DocsApplication = config("docs").hide
@@ -37,10 +37,12 @@ lazy val main = Project("Play-Documentation", file("."))
     Test / test := (Test / test).dependsOn(playDocs / publishLocal).evaluated,
     version     := PlayVersion.current,
     libraryDependencies ++= Seq(
-      "com.typesafe"   % "config"       % "1.4.4"   % Test,
-      "com.h2database" % "h2"           % "2.5.252" % Test,
-      "org.mockito"    % "mockito-core" % "5.24.0"  % Test,
+      "com.typesafe"   % "config"       % "1.4.10"  % Test,
+      "com.h2database" % "h2"           % "2.6.260" % Test,
+      "org.mockito"    % "mockito-core" % "5.25.0"  % Test,
       "org.assertj"    % "assertj-core" % "3.27.7"  % Test,
+      // Compile the Hibernate ORM 8 examples against the provider's required Jakarta Persistence API.
+      "org.hibernate.orm" % "hibernate-core" % "8.0.0.CR3" % Test,
       // https://github.com/logstash/logstash-logback-encoder/tree/logstash-logback-encoder-4.9#including
       ("net.logstash.logback" % "logstash-logback-encoder" % "9.0" % Test)
         .excludeAll(ExclusionRule("com.fasterxml.jackson.core")), // Avoid conflicts with Play's Jackson dependency
@@ -125,6 +127,7 @@ lazy val main = Project("Play-Documentation", file("."))
     playDocs,
     playProject("Play")                       % "test",
     playProject("Play-Specs2")                % "test",
+    playProject("Play-Test-Browser")          % "test",
     playProject("Play-Java")                  % "test",
     playProject("Play-Java-Forms")            % "test",
     playProject("Play-Java-JPA")              % "test",

@@ -9,11 +9,11 @@ import Keys._
 
 object Dependencies {
   val pekkoVersion: String = sys.props.getOrElse("pekko.version", "2.0.0")
-  val pekkoHttpVersion     = sys.props.getOrElse("pekko.http.version", "2.0.0")
+  val pekkoHttpVersion     = sys.props.getOrElse("pekko.http.version", "2.0.1")
 
-  val playJsonVersion = "3.1.0-M10+90-e2ddbd4c-SNAPSHOT"
+  val playJsonVersion = "3.1.0-M10+153-3db187aa-SNAPSHOT"
 
-  val logback = "ch.qos.logback" % "logback-classic" % "1.6.7"
+  val logback = "ch.qos.logback" % "logback-classic" % "1.6.10"
 
   val specs2Version = "4.23.0"
   val specs2Deps    = Seq(
@@ -29,7 +29,7 @@ object Dependencies {
     "org.scalacheck" %% "scalacheck"        % "1.20.0"      % Test
   )
 
-  val jacksonVersion  = "2.23.0"
+  val jacksonVersion  = "2.23.1"
   val jacksonDatabind = Seq("com.fasterxml.jackson.core" % "jackson-databind" % jacksonVersion)
   val jacksons        = Seq(
     "com.fasterxml.jackson.core"     % "jackson-core",
@@ -52,11 +52,11 @@ object Dependencies {
   val slf4jSimple  = "org.slf4j" % "slf4j-simple" % slf4jVersion
 
   val guava      = "com.google.guava" % "guava"        % "33.8.0-jre"
-  val mockitoAll = "org.mockito"      % "mockito-core" % "5.24.0"
+  val mockitoAll = "org.mockito"      % "mockito-core" % "5.25.0"
 
   val jakartaInject = "jakarta.inject" % "jakarta.inject-api" % "2.0.1"
 
-  val h2database = "com.h2database" % "h2" % "2.5.252"
+  val h2database = "com.h2database" % "h2" % "2.6.260"
 
   val derbyVersion  = "10.16.1.1"
   val derbyDatabase = Seq(
@@ -64,7 +64,7 @@ object Dependencies {
     "org.apache.derby" % "derbytools"
   ).map(_ % derbyVersion)
 
-  val acolyteVersion = "1.2.11"
+  val acolyteVersion = "1.3.1"
   val acolyte        = "org.eu.acolyte" % "jdbc-driver" % acolyteVersion
 
   val jjwtVersion = "0.13.0"
@@ -84,10 +84,10 @@ object Dependencies {
     "tyrex"              % "tyrex"     % "1.0.1"
   ) ++ specs2Deps.map(_ % Test)
 
+  // Keep Play's minimum API at 3.2; Hibernate ORM 8 supplies API 4.0 transitively.
   val jpaDeps = Seq(
     "jakarta.persistence" % "jakarta.persistence-api" % "3.2.0",
-    "org.hibernate.orm"   % "hibernate-core"          % "7.4.16.Final" % "test",
-    "org.hibernate.orm"   % "hibernate-scan-jandex"   % "7.4.16.Final" % "test"
+    "org.hibernate.orm"   % "hibernate-core"          % "8.0.0.CR3" % Test
   )
 
   def scalaReflect(scalaVersion: String) = CrossVersion.partialVersion(scalaVersion) match {
@@ -98,7 +98,7 @@ object Dependencies {
     Seq("org.scala-lang.modules" %% "scala-parser-combinators" % {
       CrossVersion.partialVersion(scalaVersion) match {
         case Some((2, 12)) => "1.1.2"
-        case _             => "2.4.0"
+        case _             => "2.5.0"
       }
     })
 
@@ -108,12 +108,12 @@ object Dependencies {
   ) ++ specs2Deps.map(_ % Test)
 
   val joda = Seq(
-    "joda-time" % "joda-time"    % "2.15.1",
+    "joda-time" % "joda-time"    % "2.15.2",
     "org.joda"  % "joda-convert" % "3.0.1"
   )
 
   val javaFormsDeps = Seq(
-    "org.hibernate.validator" % "hibernate-validator" % "9.2.0.CR2"
+    "org.hibernate.validator" % "hibernate-validator" % "9.2.0.Final"
   ) ++ specs2Deps.map(_ % Test)
 
   val junitInterface = "com.github.sbt" % "junit-interface" % "0.13.3"
@@ -154,7 +154,7 @@ object Dependencies {
       ) ++ scalaParserCombinators(scalaVersion) ++ specs2Deps.map(_ % Test) ++ javaTestDeps ++
       scalaReflect(scalaVersion)
 
-  val nettyVersion = "4.2.20.Final"
+  val nettyVersion = "4.2.22.Final"
 
   val netty = Seq(
     "org.playframework.netty" % "netty-reactive-streams-http" % "3.1.0-M1",
@@ -195,7 +195,7 @@ object Dependencies {
     )
   }
 
-  val playFileWatch = "org.playframework" % "play-file-watch" % "3.0.0-M4"
+  val playFileWatch = "org.playframework" % "play-file-watch" % "3.0.0-M4+177-3ad212fd-SNAPSHOT"
 
   val runSupportDeps: Seq[ModuleID] = Seq(playFileWatch) ++ javaTestDeps
 
@@ -217,11 +217,11 @@ object Dependencies {
   }
 
   val playdocWebjarDependencies = Seq(
-    "org.webjars" % "jquery"   % "4.0.0"        % "webjars",
+    "org.webjars" % "jquery"   % "4.1.0"        % "webjars",
     "org.webjars" % "prettify" % "4-Mar-2013-1" % "webjars"
   )
 
-  val playDocVersion       = "3.1.0-M1+69-ebabbf32-SNAPSHOT"
+  val playDocVersion       = "3.1.0-M1+96-62c140b1-SNAPSHOT"
   val playDocsDependencies = Seq(
     "org.playframework" %% "play-doc" % playDocVersion
   ) ++ playdocWebjarDependencies
@@ -244,15 +244,29 @@ object Dependencies {
     "org.apache.pekko" %% "pekko-cluster-sharding-typed" % pekkoVersion
   )
 
-  val selenideVersion = "7.19.1"
+  val selenideVersion = "7.19.3"
+  // Must be the Selenium version selenide-core brings, see selenium-api below
+  val seleniumVersion = "4.54.0"
   // HtmlUnitDriver is not part of Selenium/Selenide, but it is still the default browser of Play's TestBrowser.
-  val htmlunitDriverVersion = "4.52.0"
+  val htmlunitDriverVersion = "4.55.0"
 
-  val testDependencies = Seq(junit, junitInterface, guava, logback) ++ Seq(
+  // The dependencies of Play's test browser (TestBrowser, WithBrowser). play-test and play-specs2 only declare them as
+  // optional, so applications get them only by adding play-test-browser, which depends on them.
+  val testBrowserDependencies = Seq(
     // selenide-core contains only the instance based API (SelenideDriver), without the static Selenide/WebDriverRunner
     // facade which keeps browsers in ThreadLocals. It brings selenium-java.
     "com.codeborne"           % "selenide-core"    % selenideVersion,
     "org.seleniumhq.selenium" % "htmlunit3-driver" % htmlunitDriverVersion,
+  )
+
+  val testDependencies = Seq(
+    junit,
+    junitInterface,
+    guava,
+    logback,
+    // Only Selenium's API (WebDriver), without any browser. Play's test helpers mention WebDriver in their signatures,
+    // so the compiler needs it even for tests that don't use a browser (e.g. any PlaySpecification).
+    "org.seleniumhq.selenium" % "selenium-api" % seleniumVersion,
   ) ++ guiceDeps ++ specs2Deps.map(_ % Test) :+ mockitoAll % Test
 
   val playCacheDeps = specs2Deps.map(_ % Test) :+ logback % Test
@@ -273,7 +287,7 @@ object Dependencies {
     "com.github.ben-manes.caffeine" % "jcache"   % caffeineVersion
   ) ++ jcacheApi ++ Seq(assertj % Test)
 
-  val playWsStandaloneVersion = "3.1.0-M14+81-d2d3ccd9-SNAPSHOT"
+  val playWsStandaloneVersion = "3.1.0-M14+98-7d23d5b1-SNAPSHOT"
   val playWsDeps              = Seq(
     "org.playframework" %% "play-ws-standalone"      % playWsStandaloneVersion,
     "org.playframework" %% "play-ws-standalone-xml"  % playWsStandaloneVersion,
